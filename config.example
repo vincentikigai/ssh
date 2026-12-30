@@ -1,0 +1,5 @@
+# Example SSH host
+Host example
+HostName example.com
+User username
+IdentityFile ${OneDrive}/ssh/id_ed25519

@@ -69,6 +69,37 @@ if (-not $ScriptPath) { $ScriptPath = Join-Path $ScriptDir "windows-setup.ps1" }
 Write-Log "Executing script from path: $ScriptPath" -Level 'DEBUG'
 
 # ==========================================
+# Validate OneDrive environment variable
+# ==========================================
+$OneDriveRoot = $env:OneDrive
+if ([string]::IsNullOrWhiteSpace($OneDriveRoot)) {
+    Write-Log 'Required environment variable OneDrive is not set. Set it to the root of your OneDrive directory and run the setup again.' -Level 'ERROR'
+    exit 1
+}
+
+$OneDriveRoot = [System.Environment]::ExpandEnvironmentVariables($OneDriveRoot)
+if (-not (Test-Path -LiteralPath $OneDriveRoot -PathType Container)) {
+    Write-Log "Environment variable OneDrive points to a missing directory: $OneDriveRoot" -Level 'ERROR'
+    exit 1
+}
+
+$OneDriveRoot = (Resolve-Path -LiteralPath $OneDriveRoot).Path
+$OneDriveSSH = Join-Path $OneDriveRoot "ssh"
+if (-not (Test-Path -LiteralPath $OneDriveSSH -PathType Container)) {
+    Write-Log "OneDrive validation failed: expected an ssh directory at $OneDriveSSH" -Level 'ERROR'
+    exit 1
+}
+
+$ValidatedSourceConfig = Join-Path $OneDriveSSH "config"
+if (-not (Test-Path -LiteralPath $ValidatedSourceConfig -PathType Leaf)) {
+    Write-Log "OneDrive validation failed: expected a config file at $ValidatedSourceConfig" -Level 'ERROR'
+    exit 1
+}
+
+Write-Log "Validated OneDrive root: $OneDriveRoot" -Level 'DEBUG'
+Write-Log "Validated OneDrive SSH config: $ValidatedSourceConfig" -Level 'DEBUG'
+
+# ==========================================
 # Lock ACL Helper Function
 # ==========================================
 # OpenSSH on Windows requires access restricted to: Owner/TargetUser, SYSTEM, and Administrators.
@@ -98,8 +129,6 @@ function Lock-LocalSshAcl {
 # ==========================================
 # 2. Execute setup targeting the REAL user
 # ==========================================
-$OneDriveSSH = $ScriptDir
-
 $TargetSshDir     = Join-Path $TargetHome ".ssh"
 $TargetConfigFile = Join-Path $TargetSshDir "config"
 $TargetLocalFile  = Join-Path $TargetSshDir "config_local"
@@ -126,6 +155,8 @@ if (Test-Path $SourceConfigFile) {
     Get-Content $SourceConfigFile | Where-Object { $_ -match '^\s*IdentityFile\s+(.+)$' } | ForEach-Object {
         $RawKeyPath = $matches[1].Trim('"').Trim("'")
         $PathWithHome = $RawKeyPath -replace '^~[/\\]', "$TargetHome\"
+        $PathWithHome = $PathWithHome.Replace('${OneDrive}', $OneDriveRoot)
+        $PathWithHome = $PathWithHome.Replace('%OneDrive%', $OneDriveRoot)
         $ExpandedPath = [System.Environment]::ExpandEnvironmentVariables($PathWithHome)
         if (Test-Path $ExpandedPath) {
             Lock-LocalSshAcl -Path $ExpandedPath -User $TargetUser

@@ -1,17 +1,14 @@
 # Shared SSH setup
 
-These scripts install the shared `config` file as `~/.ssh/config` and keep a
-backup of any existing local SSH config. Store this folder in a location that
-is available to each user, such as a shared OneDrive folder.
+These scripts install the shared `config` as `~/.ssh/config` and back up an
+existing config.
 
-## Before running setup
+## Prerequisites
 
 - Install OpenSSH (`ssh` must be available in the terminal).
-- Give each user access to this folder.
-- Keep private keys out of Git and share them separately with only the users
-	who need them.
-- Update `config` with host aliases, usernames, and key paths. Prefer paths
-	that exist on the target operating system.
+- Copy `config.example` to `config`, then add host aliases and key paths.
+- On Windows, set `OneDrive` to the OneDrive root directory. The setup script
+  verifies it points to a valid directory containing `ssh/config`.
 
 ## Windows
 
@@ -27,7 +24,7 @@ backs up an existing `config`, creates the symbolic link, and applies the
 OpenSSH ACLs. If symbolic-link creation requires elevation, approve the UAC
 prompt.
 
-For troubleshooting, run:
+Debug mode:
 
 ```powershell
 .\windows-setup.ps1 -DebugMode
@@ -68,6 +65,8 @@ permissions are restricted.
 ## Sharing tips
 
 - Share the scripts and host aliases, not private key files.
+- Keep private keys out of Git and share them separately only with users who
+	need them.
 - Use placeholders or a separate private config when host details should not
 	be shared with everyone who can access the folder.
 - Each user should run the setup script under their own account so `~/.ssh`
